@@ -1,0 +1,35 @@
+name: Verify R(4,4,6) Witnesses & Lean 4 Proof
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify-graph6:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify K_205 and K_214 graph6 witnesses independently
+        run: |
+          python3 verify/verify_r446_g6.py \
+            witnesses/4-4-6-205-presencis.g6.txt \
+            witnesses/4-4-6-214-presencis.g6.txt
+
+  verify-lean-kernel:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean v4.37.1
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.1
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile pure-kernel Lean 4 proof and audit axioms
+        run: |
+          lean --version
+          ! grep -E '\b(sorry|native_decide|ofReduceBool|axiom)\b' lean/R446_Ge206_PureKernel.lean
+          lean lean/R446_Ge206_PureKernel.lean | tee axioms.log
+          grep -q "'PresencisRamsey.no_mono_K4_color0' depends on axioms: \[propext, Classical.choice, Quot.sound\]" axioms.log
+          grep -q "'PresencisRamsey.no_mono_K4_color1' depends on axioms: \[propext, Classical.choice, Quot.sound\]" axioms.log
+          grep -q "'PresencisRamsey.no_mono_K6_color2' depends on axioms: \[propext, Classical.choice, Quot.sound\]" axioms.log
